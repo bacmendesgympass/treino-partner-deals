@@ -1,0 +1,25 @@
+# Gradle & Kotlin / Java
+.gradle/
+build/
+**/build/
+**/.gradle/
+out/
+*.class
+*.jar
+*.war
+
+# IDE (IntelliJ / VS Code)
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# OS & temporários
+.DS_Store
+*.log
+
+# Ambiente local / segredos
+.env
+.env.*
+!.env.example

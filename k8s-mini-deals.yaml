@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mini-deals-deployment
+spec:
+  replicas: 2 # Kubernetes vai manter SEMPRE 2 Pods vivos em paralelo
+  selector:
+    matchLabels:
+      app: mini-deals
+  template:
+    metadata:
+      labels:
+        app: mini-deals
+    spec:
+      containers:
+        - name: mini-deals
+          image: mini-deals:v1
+          imagePullPolicy: Never # Usa a imagem local que construíste (não vai ao Docker Hub)
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:postgresql://host.internal:5432/partner_deals"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mini-deals-service
+spec:
+  selector:
+    app: mini-deals # Encaminha tráfego para qualquer Pod com a label app=mini-deals
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8080
