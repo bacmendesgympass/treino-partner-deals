@@ -3,43 +3,38 @@ package com.example.mini_bff
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
-import org.springframework.web.client.RestClient
-import org.springframework.web.client.RestClientResponseException
 
 @RestController
 @RequestMapping("/api/partners")
-class BffController {
-
-    // Cliente HTTP do Spring para chamar o serviço interno (mini-deals)
-    private val dealsClient = RestClient.create("http://localhost:8080")
+class BffController(
+    private val dealsClient: DealsClient
+) {
 
     @GetMapping("/{partnerId}/conditions")
     fun getCondition(
         @PathVariable partnerId: String,
         @RequestHeader(value = "Authorization", required = false) token: String?
-    ): ResponseEntity<String> {
+    ): ResponseEntity<Any> {
 
         // 1. Simula a validação do token da Azure no BFF
         if (token != "Bearer token-valido-azure") {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body("""{"error":"Token Azure inválido ou em falta"}""")
+                .body(mapOf("error" to "Token Azure inválido ou em falta"))
         }
 
-        // 2. Reencaminha o pedido para o mini-deals já com a identidade do colaborador
+        // 2. Chama o mini-deals através do DealsClient (com timeouts e tratamento de erros)
         return try {
-            val body = dealsClient.get()
-                .uri("/v1/partners/{id}/conditions", partnerId)
-                .header("X-Employee-Email", "maria.silva@wellhub.com")
-                .retrieve()
-                .body(String::class.java)
-
-            ResponseEntity.ok()
-                .header("Content-Type", "application/json")
-                .body(body)
-        } catch (e: RestClientResponseException) {
-            ResponseEntity.status(e.statusCode)
-                .header("Content-Type", "application/json")
-                .body(e.responseBodyAsString)
+            val condition = dealsClient.getCondition(
+                partnerId = partnerId,
+                employeeEmail = "maria.silva@wellhub.com"
+            )
+            ResponseEntity.ok(condition)
+        } catch (e: PartnerNotFoundException) {
+            ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(mapOf("error" to (e.message ?: "Parceiro não encontrado")))
+        } catch (e: DealsServiceUnavailableException) {
+            ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(mapOf("error" to (e.message ?: "Serviço de deals temporariamente indisponível")))
         }
     }
 }
